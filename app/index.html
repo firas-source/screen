@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Ocean — شاشة اليوم</title>
+<meta name="claude:search" content="A full-screen daily home screen for each team member of an accounting office, made of colourful rounded tiles. It greets the person by name, shows a live clock, a timeline of today's calendar meetings with the next one counting down, unread emails, their open tasks from their monday.com board grouped by status, a review queue for partners, and a quote of the day about success. Similar to a kiosk start screen or smart-home wall panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;800&family=Amiri:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e6e8f5,#0a0d18);--ink:light-dark(#12152a,#eef0fa);--card:light-dark(#ffffff,#171b2e);--line:light-dark(rgba(18,21,42,.08),rgba(255,255,255,.08));--t-ink:#12152a;--t-soft:rgba(18,21,42,.6);--blue:#2f6bff;--sand:#ffcf6e;--mint:#7fe0bf;--coral:#ff8b7b;--night:#151931}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="config.js"></script>
+<script src="msal-browser.min.js"></script>
+</head>
+<body>
+<style>
+.wrap{height:100vh;display:flex;flex-direction:column;padding:clamp(12px,1.6vw,26px);gap:clamp(10px,1.3vw,18px)}
+header{display:flex;align-items:center;gap:14px}
+#hello{font-size:clamp(22px,2.2vw,36px);font-weight:800;margin:0;line-height:1.05}
+#sub{color:color-mix(in srgb,var(--ink) 60%,transparent);font-size:clamp(14px,1vw,17px)}
+#who{margin-inline-start:auto;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+#who[hidden]+#set{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
+#fs{margin-inline-start:auto}
+#set{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
+#fs{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
+#fs:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+main{flex:1;display:grid;gap:inherit;min-height:0;
+grid-template-columns:1fr 1.25fr 1fr 1.1fr;grid-template-rows:1fr 1.2fr auto;
+grid-template-areas:"clock next next sched" "tasks tasks mail sched" "quote quote quote sched"}
+.t{border-radius:clamp(18px,1.7vw,28px);padding:clamp(14px,1.5vw,24px);color:var(--t-ink);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 10px 30px -18px rgba(10,13,40,.45)}
+.lbl{font-size:clamp(13px,.95vw,15px);font-weight:500;color:var(--t-soft);display:flex;gap:8px;align-items:center}
+.lbl svg{width:18px;height:18px;flex:none}
+.lbl .r{margin-inline-start:auto}
+.big{font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.empty{color:var(--t-soft);padding:8px 0}
+@media(max-width:900px){.wrap{height:auto}main{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-template-areas:"clock clock" "next next" "tasks tasks" "sched sched" "mail mail" "quote quote"}.t{min-height:210px}}
+@media(max-width:520px){main{grid-template-columns:1fr;grid-template-areas:"clock" "next" "tasks" "sched" "mail" "quote"}}
+</style>
+<div class="wrap">
+<header>
+<div><h1 id="hello">أهلاً</h1><div id="sub"></div></div>
+<select id="who" aria-label="شاشة مين" hidden><option value="">شاشة مين؟</option><option value="alaa">آلاء</option><option value="mohammed">محمد</option><option value="israa">إسراء</option><option value="mariana">مريانة</option><option value="jawad">جواد</option></select>
+<button id="set" title="إعدادات Monday" aria-label="إعدادات Monday"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+<button id="fs" title="شاشة كاملة" aria-label="شاشة كاملة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</header>
+<style>
+.ov{position:fixed;inset:0;z-index:60;background:rgba(10,13,24,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.ov.on{display:flex}
+.box{background:var(--card);color:var(--ink);border-radius:24px;padding:28px;max-width:460px;width:100%;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.box h2{margin:0 0 8px;font-size:26px}
+.box p{margin:0 0 16px;color:color-mix(in srgb,var(--ink) 70%,transparent)}
+.box input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;direction:ltr}
+.btn{height:48px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:600;padding:0 20px;margin-top:14px;min-width:44px}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.box ol{margin:0 0 14px;padding-inline-start:20px;font-size:14px;color:color-mix(in srgb,var(--ink) 75%,transparent)}
+#lErr{color:#e2445c;font-size:14px;margin-top:10px}
+</style>
+<div class="ov" id="login"><div class="box">
+<h2>أهلاً في Blue Ocean</h2>
+<p>سجّل دخول بحساب الشغل تبعك (Microsoft) عشان نجيب برنامجك وإيميلاتك.</p>
+<button class="btn" id="lBtn">تسجيل الدخول بـ Microsoft</button>
+<div id="lErr"></div>
+</div></div>
+<div class="ov" id="setup"><div class="box">
+<h2>ربط Monday</h2>
+<p>مرّة وحدة بس: الصق مفتاح الـ API تبعك من Monday عشان تطلع مهامك.</p>
+<ol><li>بـ Monday اضغط على صورتك فوق</li><li>اختار Developers</li><li>My access tokens ← Show ← Copy</li></ol>
+<input id="tok" type="password" autocomplete="off" placeholder="الصق المفتاح هون" aria-label="مفتاح Monday">
+<div><button class="btn" id="tSave">حفظ</button> <button class="btn alt" id="tSkip">بعدين</button></div>
+<p style="font-size:13px;margin-top:12px">المفتاح بينحفظ على هالجهاز بس.</p>
+</div></div>
+<main>
+
+<style>
+#clock{grid-area:clock;background:var(--card);color:var(--ink);align-items:center;justify-content:center;gap:4px}
+#face{width:min(80%,26vh);aspect-ratio:1}
+#face .tk,#hh,#mm{stroke:currentColor;stroke-linecap:round}
+#face .rim{fill:none;stroke:var(--line);stroke-width:1.2}
+#dig{font-size:clamp(28px,2.6vw,44px);letter-spacing:.02em}
+#secs{color:color-mix(in srgb,var(--ink) 50%,transparent);font-size:.5em;font-weight:500}
+</style>
+<section class="t" id="clock">
+<svg id="face" viewBox="-50 -50 100 100" aria-hidden="true"><circle class="rim" r="48"/><g id="ticks"></g>
+<line id="hh" x1="0" y1="4" x2="0" y2="-23" stroke-width="4.2"/>
+<line id="mm" x1="0" y1="6" x2="0" y2="-35" stroke-width="2.8"/>
+<line id="ss" x1="0" y1="9" x2="0" y2="-40" stroke-width="1.2" stroke="#ff5a4e" stroke-linecap="round"/>
+<circle r="2.6" fill="#ff5a4e"/></svg>
+<div class="big" id="dig" dir="ltr">--:--</div>
+</section>
+
+<style>
+#next{grid-area:next;background:var(--blue);color:#fff;gap:8px}
+#next .lbl{color:rgba(255,255,255,.78)}
+#nRow{display:flex;align-items:flex-end;gap:16px;flex:1;min-height:0;overflow:hidden}
+#nMain{flex:1}
+#nTitle{font-size:clamp(22px,2.2vw,38px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 6px;overflow-wrap:anywhere;line-height:1.1}
+#nWhen{font-size:clamp(15px,1.2vw,20px);opacity:.85}
+#nIn{font-size:clamp(34px,4vw,68px);text-align:end;white-space:nowrap}
+#nJoin{display:inline-flex;align-items:center;gap:8px;margin-top:12px;background:#fff;color:var(--blue);text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:600;min-height:44px}
+#nJoin[hidden]{display:none}
+#line{direction:ltr;position:relative;height:30px;margin-top:6px;border-radius:10px;background:rgba(255,255,255,.16)}
+#line .b{position:absolute;top:5px;bottom:5px;border-radius:6px;background:rgba(255,255,255,.55)}
+#line .b.o{background:#cfe0ff}
+#line .now{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:#ffcf6e}
+#hours{display:flex;justify-content:space-between;font-size:12px;opacity:.75;direction:ltr}
+</style>
+<section class="t" id="next">
+<div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>الاجتماع الجاي</span><span class="r" id="nTag"></span></div>
+<div id="nRow">
+<div id="nMain">
+<div class="big" id="nTitle" dir="auto">…</div>
+<div id="nWhen"></div>
+<a id="nJoin" hidden target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg>انضم للاجتماع</a>
+</div>
+<div class="big" id="nIn"></div>
+</div>
+<div id="line" aria-hidden="true"></div>
+<div id="hours"><span>07</span><span>10</span><span>13</span><span>16</span><span>19</span><span>22</span></div>
+</section>
+
+<style>
+#sched{grid-area:sched;background:var(--sand)}
+#sched ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px;overflow:auto}
+#sched li{display:grid;grid-template-columns:3.4em 1fr;gap:10px;align-items:center;background:rgba(255,255,255,.45);border-radius:14px;padding:10px 12px}
+#sched li.empty{display:block;background:none;padding:8px 0}
+#sched li.past{opacity:.45}
+#sched li.now{background:#fff;box-shadow:0 0 0 2px var(--t-ink) inset}
+#sched time{font-weight:600;font-variant-numeric:tabular-nums;direction:ltr;text-align:start}
+#sched .ev{overflow-wrap:anywhere;line-height:1.3}
+#sched h3{margin:18px 0 0;font-size:clamp(13px,.95vw,15px);font-weight:500;color:var(--t-soft)}
+.src{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:7px;vertical-align:middle}
+.src.g{background:#d93025}.src.o{background:#0f6cbd}
+.key{display:flex;gap:14px;font-size:13px;color:var(--t-soft);margin-top:auto;padding-top:12px}
+</style>
+<section class="t" id="sched">
+<div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>برنامجي لليوم</span><span class="r" id="sCount"></span></div>
+<ol id="today"></ol>
+<h3>بكرا</h3>
+<ol id="tom"></ol>
+<div class="key"><span><i class="src o"></i>Outlook</span></div>
+</section>
+
+<style>
+#mail{grid-area:mail;background:var(--mint)}
+#mHead{display:flex;align-items:baseline;gap:10px;margin-top:2px;flex-wrap:wrap}
+#mNum{font-size:clamp(38px,3.6vw,64px)}
+#mSplit{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+.acc{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.55);direction:ltr;display:inline-flex;align-items:center;gap:6px}
+#mail ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;overflow:auto}
+#mail li a{display:grid;grid-template-columns:minmax(0,12em) 1fr auto;gap:12px;text-decoration:none;background:rgba(255,255,255,.45);border-radius:12px;padding:9px 12px;align-items:baseline}
+#mail li a:hover,#mail li a:focus-visible{background:#fff}
+.from{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ago{color:var(--t-soft);font-size:13px;white-space:nowrap}
+@media(max-width:600px){#mail li a{grid-template-columns:1fr auto}.subj{grid-column:1/-1}}
+</style>
+<section class="t" id="mail">
+<div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>إيميلات ما انقرت</span><span class="r" id="fresh"></span></div>
+<div id="mHead"><span class="big" id="mNum">…</span><span>رسالة</span><span id="mSplit"></span></div>
+<ul id="mList"></ul>
+</section>
+
+<style>
+#tasks{grid-area:tasks;background:#c3b4ff}
+#tHead{display:flex;align-items:baseline;gap:10px;margin-top:2px;flex-wrap:wrap}
+#tNum{font-size:clamp(38px,3.6vw,64px)}
+#tChips{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.55);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.k-red{background:#e2445c}.k-org{background:#fdab3d}.k-blue{background:#2f6bff}.k-grey{background:#8a8fa3}
+#tasks ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;overflow:auto}
+#tasks li a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-decoration:none;background:rgba(255,255,255,.45);border-radius:12px;padding:9px 12px;align-items:center}
+#tasks li a:hover,#tasks li a:focus-visible{background:#fff}
+.tn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn small{font-weight:400;color:var(--t-soft);margin-inline-start:8px}
+.ts{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+</style>
+<section class="t" id="tasks">
+<div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 12 3 3 6-6"/></svg><span id="tLbl">مهامي على Monday</span><span class="r" id="tFresh"></span></div>
+<div id="tHead"><span class="big" id="tNum">…</span><span id="tUnit">مفتوحة</span><span id="tChips"></span></div>
+<ul id="tList"></ul>
+</section>
+
+<style>
+#quote{grid-area:quote;background:var(--night);color:#fff;display:grid;grid-template-columns:auto 1fr auto;gap:clamp(12px,1.6vw,28px);align-items:center}
+#qMark{font:700 clamp(60px,6vw,110px)/.6 Amiri,serif;color:var(--sand);align-self:start;padding-top:.25em}
+#qAr{font:400 clamp(19px,1.7vw,30px)/1.5 Amiri,serif;margin:0}
+#qEn{margin:6px 0 0;font-size:clamp(13px,.95vw,15px);opacity:.65;font-style:italic}
+#qBy{margin-top:6px;font-weight:600;color:var(--sand);font-size:clamp(14px,1vw,16px)}
+#qNext{width:44px;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#fff;display:grid;place-items:center}
+#quote .lbl{color:rgba(255,255,255,.6);margin-bottom:6px}
+</style>
+<section class="t" id="quote">
+<div id="qMark" aria-hidden="true">”</div>
+<div>
+<div class="lbl"><span>اقتباس اليوم</span></div>
+<p id="qAr"></p>
+<p id="qEn" dir="ltr"></p>
+<div id="qBy"></div>
+</div>
+<button id="qNext" title="اقتباس ثاني" aria-label="اقتباس ثاني"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+</section>
+
+</main>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const dateFmt=new Intl.DateTimeFormat('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+// quotes
+const Q=[
+ ['على قدر أهل العزم تأتي العزائم، وتأتي على قدر الكرام المكارم.','','المتنبي'],
+ ['الطريقة الوحيدة لتعمل شغل عظيم هي إنك تحب اللي بتعمله.','The only way to do great work is to love what you do.','ستيف جوبز'],
+ ['ومن يتهيّب صعود الجبال، يعش أبد الدهر بين الحفر.','','أبو القاسم الشابي'],
+ ['إحنا هو الإشي اللي بنعمله كل يوم. التميّز مش فعل، التميّز عادة.','We are what we repeatedly do. Excellence, then, is not an act, but a habit.','ويل ديورانت'],
+ ['بتخسر 100% من الرميات اللي ما برميها.','You miss 100% of the shots you don’t take.','واين غريتزكي'],
+ ['من جدّ وجد، ومن زرع حصد.','','مثل عربي'],
+ ['فشلت مرة ورا مرة ورا مرة بحياتي، وعشان هيك نجحت.','I’ve failed over and over and over again in my life. And that is why I succeed.','مايكل جوردن'],
+ ['العبقرية واحد بالمية إلهام، وتسعة وتسعين بالمية عرق.','Genius is one percent inspiration, ninety-nine percent perspiration.','توماس إديسون'],
+ ['خلّيك جوعان، خلّيك مجنون.','Stay hungry. Stay foolish.','ستيف جوبز'],
+ ['أحسن طريقة تتنبأ فيها بالمستقبل إنك تخترعه.','The best way to predict the future is to invent it.','آلان كاي'],
+ ['لا تؤجّل شغل اليوم لبكرا.','','مثل عربي'],
+ ['الهواة بقعدوا يستنّوا الإلهام، والباقي منّا بقوم وبروح على الشغل.','Amateurs sit and wait for inspiration, the rest of us just get up and go to work.','ستيفن كينغ'],
+ ['جرّبت. فشلت. مش مهم. جرّب كمان مرة. افشل كمان مرة. افشل أحسن.','Ever tried. Ever failed. No matter. Try again. Fail again. Fail better.','صموئيل بيكيت']
+];
+const doy=d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
+let qi=doy(new Date())%Q.length;
+function showQ(){const [ar,en,by]=Q[qi];$('qAr').textContent=ar;$('qEn').textContent=en;$('qEn').hidden=!en;$('qBy').textContent='— '+by}
+$('qNext').addEventListener('click',()=>{qi=(qi+1)%Q.length;showQ()});
+showQ();
+
+// clock
+$('ticks').innerHTML=Array.from({length:60},(_,i)=>i%5?`<line class="tk" x1="0" y1="-44" x2="0" y2="-42.5" stroke-width=".8" transform="rotate(${i*6})" opacity=".4"/>`:`<line class="tk" x1="0" y1="-44" x2="0" y2="${i%15?-40:-37}" stroke-width="${i%15?1.6:2.6}" transform="rotate(${i*6})"/>`).join('');
+let events=[],day='';
+function greet(h){return h<5?'ليلة سعيدة':h<12?'صباح الخير':h<18?'مسا الخير':'مسا النور'}
+function tick(){
+  const d=new Date(),h=d.getHours(),m=d.getMinutes(),s=d.getSeconds();
+  $('hh').setAttribute('transform',`rotate(${(h%12)*30+m/2})`);
+  $('mm').setAttribute('transform',`rotate(${m*6+s/10})`);
+  $('ss').setAttribute('transform',`rotate(${s*6})`);
+  $('dig').innerHTML=`${hm(d)}<span id="secs">:${pad(s)}</span>`;
+  $('hello').textContent=who?`${greet(h)} يا ${who.ar}`:greet(h);
+  $('sub').textContent=dateFmt.format(d);
+  if(s===0||!day)renderCal();
+  if(day&&day!==ymd(d)){qi=doy(d)%Q.length;showQ();start()}
+}
+
+// parse tool results
+function pl(r){
+  let p=r?.payload;
+  if(typeof p==='string'){try{p=JSON.parse(p)}catch{p=null}}
+  if((!p||typeof p!=='object')&&Array.isArray(r?.content)){for(const c of r.content){if(c.type==='text'){try{p=JSON.parse(c.text);break}catch{}}}}
+  return p&&typeof p==='object'?p:{};
+}
+function objs(r){
+  const out=[],texts=[];
+  if(Array.isArray(r?.content))for(const c of r.content)if(c.type==='text')texts.push(c.text);
+  if(!texts.length&&r?.payload!=null)texts.push(typeof r.payload==='string'?r.payload:JSON.stringify(r.payload));
+  for(const t of texts){let d=0,s=-1,q=false,e=false;
+    for(let i=0;i<t.length;i++){const c=t[i];
+      if(q){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')q=false;continue}
+      if(c==='"')q=true;else if(c==='{'){if(!d)s=i;d++}else if(c==='}'&&d){d--;if(!d){try{out.push(JSON.parse(t.slice(s,i+1)))}catch{}}}}}
+  return out;
+}
+const startOf=e=>e.start?.dateTime?new Date(e.start.dateTime):e.start?.date?new Date(e.start.date+'T00:00:00'):null;
+const endOf=e=>e.end?.dateTime?new Date(e.end.dateTime):e.end?.date?new Date(e.end.date+'T00:00:00'):null;
+const allDay=e=>!e.start?.dateTime;
+let gEvents=[],oEvents=[];
+function merge(){
+  const seen=new Set();
+  events=[...gEvents,...oEvents].filter(e=>{const s=startOf(e);const k=(e.summary||'').trim().toLowerCase()+'|'+(s?+s:'');if(seen.has(k))return false;seen.add(k);return true});
+  renderCal();
+}
+function ago(ms){const m=Math.round(ms/6e4);if(m<1)return 'هلّق';if(m<60)return `قبل ${m} د`;const h=Math.round(m/60);if(h<24)return `قبل ${h} س`;return `قبل ${Math.round(h/24)} يوم`}
+function until(ms){const m=Math.round(ms/6e4);if(m<60)return `بعد ${m} د`;const h=Math.floor(m/60),r=m%60;return r?`بعد ${h}س ${r}د`:`بعد ${h} س`}
+
+function row(e,now){
+  const s=startOf(e),en=endOf(e);
+  const cls=en&&en<now?'past':(s<=now&&en>now?'now':'');
+  return `<li class="${cls}"><time>${allDay(e)?'كل اليوم':hm(s)}</time><span class="ev" dir="auto"><i class="src ${e.src==='o'?'o':'g'}" title="${e.src==='o'?'Outlook':'Google'}"></i>${esc(e.summary||'(بلا عنوان)')}</span></li>`;
+}
+function timeline(td,now){
+  const H0=7,H1=22,span=(H1-H0)*60,pos=d=>Math.min(100,Math.max(0,((d.getHours()-H0)*60+d.getMinutes())/span*100));
+  const bars=td.filter(e=>!allDay(e)).map(e=>{const a=pos(startOf(e)),b=pos(endOf(e)||startOf(e));return `<i class="b ${e.src==='o'?'o':''}" style="left:${a}%;width:${Math.max(1.2,b-a)}%"></i>`}).join('');
+  $('line').innerHTML=bars+`<i class="now" style="left:${pos(now)}%"></i>`;
+}
+const loaded={cal:false,out:false};
+function renderCal(){
+  const now=new Date(),t=ymd(now),tm=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+  const list=events.filter(e=>e.status!=='cancelled'&&startOf(e));
+  const td=list.filter(e=>ymd(startOf(e))===t),tw=list.filter(e=>ymd(startOf(e))===tm);
+  timeline(td,now);
+  if(!loaded.cal&&!loaded.out)return;
+  $('today').innerHTML=td.length?td.map(e=>row(e,now)).join(''):'<li class="empty" style="background:none">يومك فاضي</li>';
+  $('tom').innerHTML=tw.length?tw.slice(0,4).map(e=>row(e,now)).join(''):'<li class="empty" style="background:none">ما في إشي</li>';
+  if(!$('sCount').dataset.err)$('sCount').textContent=td.length?`${td.length} مواعيد`:'';
+  const nx=list.filter(e=>!allDay(e)&&endOf(e)>now).sort((a,b)=>startOf(a)-startOf(b))[0];
+  const join=$('nJoin');
+  if(!nx){$('nTitle').textContent='ولا اجتماع قريب';$('nWhen').textContent='اليوم وبكرا فاضيين';$('nIn').textContent='';$('nTag').textContent='';join.hidden=true;return}
+  const s=startOf(nx),en=endOf(nx);
+  $('nTitle').textContent=nx.summary||'(بلا عنوان)';
+  $('nWhen').textContent=`${ymd(s)===t?'اليوم':'بكرا'} · ${hm(s)} – ${hm(en)}`;
+  $('nIn').textContent=s<=now?'شغّال هلّق':until(s-now);
+  $('nTag').textContent=nx.src==='o'?'Outlook':'Google';
+  const url=[nx.hangoutLink,nx.location].find(u=>typeof u==='string'&&u.startsWith('https://'));
+  if(url){join.href=url;join.hidden=false}else join.hidden=true;
+}
+let gMail=null,oMail=null;
+function renderMail(){
+  const now=Date.now(),items=[];
+  if(gMail)for(const t of gMail.threads||[]){const m=(t.messages||[])[0]||{};
+    items.push({acc:'g',from:(m.addressDisplayNames||[]).find(a=>a.emailAddress===m.sender)?.displayName||m.sender||'',subj:m.subject,date:m.date,url:t.viewUrl})}
+  if(oMail)for(const m of oMail)items.push({acc:'o',from:m.senderName||m.sender||'',subj:m.subject,date:m.receivedDateTime,url:m.webLink});
+  items.sort((x,y)=>new Date(y.date||0)-new Date(x.date||0));
+  const gN=gMail?Math.max(parseInt(gMail.resultCountEstimate||'0',10),(gMail.threads||[]).length):null;
+  const oN=oMail?oMail.length:null;
+  $('mNum').textContent=(gN??0)+(oN??0);
+  $('mSplit').innerHTML=(gN!=null?`<span class="acc"><i class="src g"></i>Gmail · ${gN}</span>`:'')+(oN!=null?`<span class="acc"><i class="src o"></i>Outlook · ${oN}${oN>=25?'+':''}</span>`:'');
+  $('mList').innerHTML=items.length?items.slice(0,8).map(t=>{
+    const url=typeof t.url==='string'&&t.url.startsWith('https://')?t.url:'#';
+    return `<li><a href="${esc(url)}" target="_blank" rel="noopener"><span class="from" dir="auto"><i class="src ${t.acc}"></i>${esc(t.from)}</span><span class="subj" dir="auto">${esc(t.subj||'(بلا موضوع)')}</span><span class="ago">${t.date?ago(now-new Date(t.date)):''}</span></a></li>`}).join(''):'<li class="empty">الـ Inbox نظيف</li>';
+  $('fresh').textContent='تحدّث '+hm(new Date());
+}
+function fail(where,msg){
+  if(where==='cal'){$('today').innerHTML=`<li class="empty" style="background:none">${esc(msg)}</li>`;$('nTitle').textContent='—'}
+  else{$('mNum').textContent='—';$('mList').innerHTML=`<li class="empty">${esc(msg)}</li>`}
+}
+// ---- team + monday ----
+const TEAM={
+ alaa:{ar:'آلاء',id:'55300687',partner:true},
+ jawad:{ar:'جواد',id:'55300685',partner:true},
+ mohammed:{ar:'محمد',id:'55300689',boards:[5110261737,5104389640]},
+ israa:{ar:'إسراء',id:'123101824',boards:[5110261779,5104371777]},
+ mariana:{ar:'مريانة',id:'100159533',boards:[5110261763]},
+ firas:{ar:'فراس',id:'55300584',partner:true}
+};
+const STAFF=['mohammed','israa','mariana'];
+let who=null;
+const K={
+ red:['חסר / תקוע','חסר מסמכים','מחכה ללקוח','דחוף','הועבר לתיקון','הוחזר לתיקון','Stuck','לא נקלט','טרם בוצע','טרם הופקו','טרם דווח','בעיכוב','דורש טיפול','יש הפרשים','ממתין לחומר','ממתין לנתונים'],
+ org:['בעבודה','בביצוע','בטיפול','בהכנה','בבדיקה','Working on it'],
+ blue:['מוכן לבדיקה','הועבר לאישור השותף'],
+ grey:['לא התחיל','טרם הוכן','טרם נבדק','טרם הועבר'],
+ done:['הוגש','בוצע','הושלם','אושר','דווח','דווח ושולם','שולם','הופקו','תקין','נקלט','לא להכין את הדוח','לא רלוונטי','Done','אושר על ידי שותף','נשלחו ללקוח']
+};
+const kindOf=l=>{for(const k in K)if(K[k].includes(l))return k;return null};
+const KAR={red:'ناقص / عالق',org:'شغّال',blue:'للمراجعة',grey:'ما بلّش'};
+const RANK={red:0,org:1,blue:2,grey:3};
+let boardData={};
+function readItems(p){return (p.items||[]).map(it=>{
+  const labels=[];for(const v of Object.values(it.column_values||{}))if(typeof v==='string'){const k=kindOf(v);if(k)labels.push([v,k])}
+  return {id:it.id,name:it.name,url:it.url,board:p.board?.name||'',labels}})}
+function renderTasks(){
+  if(!who)return;
+  const all=Object.values(boardData).flat();
+  let items;
+  if(who.partner){
+    $('tLbl').textContent='بانتظار موافقتك (من بوردات الموظفين)';$('tUnit').textContent='للمراجعة';
+    items=all.map(i=>({...i,labels:i.labels.filter(l=>l[1]==='blue')})).filter(i=>i.labels.length);
+  }else{
+    $('tLbl').textContent='مهامي على Monday';$('tUnit').textContent='مفتوحة';
+    items=all.map(i=>({...i,labels:i.labels.filter(l=>l[1]!=='done')})).filter(i=>i.labels.length);
+  }
+  const best=i=>Math.min(...i.labels.map(l=>RANK[l[1]]));
+  items.sort((a,b)=>best(a)-best(b));
+  const cnt={};for(const i of items){const k=Object.keys(RANK)[best(i)];cnt[k]=(cnt[k]||0)+1}
+  $('tNum').textContent=items.length;
+  $('tChips').innerHTML=who.partner?'':Object.keys(RANK).filter(k=>cnt[k]).map(k=>`<span class="chip"><i class="dot k-${k}"></i>${KAR[k]} · ${cnt[k]}</span>`).join('');
+  $('tList').innerHTML=items.length?items.slice(0,9).map(i=>{
+    const url=typeof i.url==='string'&&i.url.startsWith('https://')?i.url:'#';
+    const uniq=[...new Map(i.labels.map(l=>[l[0],l])).values()].slice(0,3);
+    return `<li><a href="${esc(url)}" target="_blank" rel="noopener"><span class="tn" dir="auto">${esc(i.name)}<small>${esc(i.board)}</small></span><span class="ts">${uniq.map(l=>`<span class="chip"><i class="dot k-${l[1]}"></i>${esc(l[0])}</span>`).join('')}</span></a></li>`}).join(''):`<li class="empty">${who.partner?'ما في إشي بستنّى موافقتك':'ولا مهمة مفتوحة'}</li>`;
+  $('tFresh').textContent='تحدّث '+hm(new Date());
+}
+// ---- self-hosted data layer: Microsoft Graph + monday.com ----
+const CFG=window.SCREEN_CONFIG||{};
+const EMAIL={'alaa.khaldi@bluocean-cpa.com':'alaa','jawad.haj@bluocean-cpa.com':'jawad','mohammed.younis@bluocean-cpa.com':'mohammed','israa.khaldi@bluocean-cpa.com':'israa','mariana.badra@bluocean-cpa.com':'mariana','firas.elkader@bluocean-cpa.com':'firas'};
+const SCOPES=['User.Read','Calendars.Read','Mail.Read'];
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+let pca=null,account=null,meKey=null;
+function show(id,on){$(id).classList.toggle('on',on)}
+async function token(){
+  try{return (await pca.acquireTokenSilent({scopes:SCOPES,account})).accessToken}
+  catch(e){await pca.acquireTokenRedirect({scopes:SCOPES,account});throw e}
+}
+async function graph(path,extra={}){
+  const t=await token();
+  const r=await fetch('https://graph.microsoft.com/v1.0'+path,{headers:{Authorization:'Bearer '+t,Prefer:'outlook.timezone="Asia/Jerusalem"',...extra}});
+  if(!r.ok)throw new Error('graph '+r.status);
+  return r.json();
+}
+async function loadCal(){
+  const now=new Date();const a=`${ymd(now)}T00:00:00`,b=`${ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+2))}T00:00:00`;
+  try{
+    const d=await graph(`/me/calendarView?startDateTime=${a}&endDateTime=${b}&$orderby=start/dateTime&$top=50&$select=subject,start,end,isAllDay,isCancelled,location,onlineMeeting,webLink`);
+    const fix=s=>String(s||'').replace(/\.\d+$/,'');
+    oEvents=(d.value||[]).map(o=>({summary:o.subject,status:o.isCancelled?'cancelled':'',src:'o',
+      location:o.onlineMeeting?.joinUrl||o.location?.displayName,
+      start:o.isAllDay?{date:fix(o.start?.dateTime).slice(0,10)}:{dateTime:fix(o.start?.dateTime)},
+      end:o.isAllDay?{date:fix(o.end?.dateTime).slice(0,10)}:{dateTime:fix(o.end?.dateTime)}}));
+  }catch{oEvents=[]}
+  loaded.out=true;loaded.cal=true;merge();
+}
+async function loadMail(){
+  try{
+    const [box,list]=await Promise.all([graph('/me/mailFolders/inbox?$select=unreadItemCount'),
+      graph('/me/mailFolders/inbox/messages?$filter=isRead%20eq%20false&$top=8&$select=subject,from,receivedDateTime,webLink&$orderby=receivedDateTime%20desc')]);
+    oMail=(list.value||[]).map(m=>({subject:m.subject,senderName:m.from?.emailAddress?.name||m.from?.emailAddress?.address||'',receivedDateTime:m.receivedDateTime,webLink:m.webLink}));
+    oCount=box.unreadItemCount;
+  }catch{oMail=null}
+  renderMail();
+  if(oCount!=null){$('mNum').textContent=oCount;$('mSplit').innerHTML=`<span class="acc"><i class="src o"></i>Outlook · ${oCount}</span>`}
+}
+let oCount=null;
+// monday
+async function monday(q){
+  const t=store.get('mondayToken');if(!t)throw new Error('no token');
+  const r=await fetch('https://api.monday.com/v2',{method:'POST',headers:{'Content-Type':'application/json',Authorization:t,'API-Version':'2024-10'},body:JSON.stringify({query:q})});
+  const j=await r.json();if(!r.ok||j.errors)throw new Error('monday');return j.data;
+}
+async function loadTasks(){
+  boardData={};
+  if(!who){return}
+  if(!store.get('mondayToken')){$('tNum').textContent='—';$('tList').innerHTML='<li class="empty">اربط Monday من زر الإعدادات فوق ⚙</li>';return}
+  const boards=who.partner?STAFF.flatMap(k=>TEAM[k].boards):who.boards;
+  try{
+    const d=await monday(`{boards(ids:[${boards.join(',')}]){id name items_page(limit:500){items{id name url column_values{id type text}}}}}`);
+    for(const b of d.boards||[]){
+      boardData[b.id]=(b.items_page?.items||[]).map(it=>{
+        const labels=[];for(const c of it.column_values||[])if(c.type==='status'&&c.text){const k=kindOf(c.text);if(k)labels.push([c.text,k])}
+        return {id:it.id,name:it.name,url:it.url,board:b.name,labels}});
+    }
+    renderTasks();
+  }catch{$('tNum').textContent='—';$('tList').innerHTML='<li class="empty">ما قدرت أقرا Monday — تأكد من المفتاح ⚙</li>'}
+}
+async function mondayMe(){try{const d=await monday('{me{id}}');return String(d.me.id)}catch{return null}}
+function setWho(key){
+  who=TEAM[key]||null;$('who').value=key&&key!=='firas'?key:'';
+  if(!who){$('tLbl').textContent='مهام Monday';$('tNum').textContent='—';$('tList').innerHTML='<li class="empty">اختار الشخص من فوق</li>';return}
+  tick();loadTasks();
+}
+$('who').addEventListener('change',e=>{const k=e.target.value;if(k)location.hash=k;setWho(k||meKey)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TEAM[h]&&!$('who').hidden)setWho(h)});
+async function identify(){
+  const email=(account?.username||'').toLowerCase();
+  meKey=EMAIL[email]||null;
+  if(!meKey){const id=await mondayMe();meKey=Object.keys(TEAM).find(k=>TEAM[k].id===id)||null}
+  if(meKey&&!TEAM[meKey].partner){setWho(meKey);return}
+  $('who').hidden=false;
+  const h=location.hash.slice(1);
+  setWho(h&&TEAM[h]?h:meKey);
+  if(!meKey){const n=(account?.name||'').split(' ')[0];if(n)$('hello').textContent=`${greet(new Date().getHours())} يا ${n}`}
+}
+function refreshAll(){loadCal();loadMail()}
+$('set').addEventListener('click',()=>{$('tok').value='';show('setup',true);$('tok').focus()});
+$('tSkip').addEventListener('click',()=>show('setup',false));
+$('tSave').addEventListener('click',()=>{const v=$('tok').value.trim();if(v){store.set('mondayToken',v);show('setup',false);identify()}});
+$('lBtn').addEventListener('click',()=>{pca.loginRedirect({scopes:SCOPES}).catch(e=>{$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)})});
+$('fs').addEventListener('click',()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?.())?.catch?.(()=>{})});
+tick();setInterval(tick,1000);
+(async()=>{
+  if(!window.msal||!CFG.clientId||CFG.clientId.startsWith('PASTE')){$('lErr').textContent='الإعداد مش مكتمل بعد (Client ID).';show('login',true);return}
+  pca=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+CFG.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  await pca.initialize();
+  try{const r=await pca.handleRedirectPromise();if(r?.account)account=r.account}catch(e){$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)}
+  account=account||pca.getAllAccounts()[0]||null;
+  if(!account){show('login',true);return}
+  pca.setActiveAccount(account);
+  refreshAll();setInterval(refreshAll,3*60e3);
+  await identify();setInterval(loadTasks,10*60e3);
+  if(!store.get('mondayToken'))show('setup',true);
+})();
+}
+</script>
+</body>
+</html>
