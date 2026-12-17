@@ -468,10 +468,11 @@ function refreshAll(){loadCal();loadMail()}
 $('set').addEventListener('click',()=>{$('tok').value='';show('setup',true);$('tok').focus()});
 $('tSkip').addEventListener('click',()=>show('setup',false));
 $('tSave').addEventListener('click',()=>{const v=$('tok').value.trim();if(v){store.set('mondayToken',v);show('setup',false);identify()}});
-$('lBtn').addEventListener('click',()=>{pca.loginRedirect({scopes:SCOPES}).catch(e=>{$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)})});
+$('lBtn').addEventListener('click',()=>{pca.loginRedirect({scopes:SCOPES,loginHint:new URLSearchParams(location.search).get('u')||store.get('loginHint')||undefined}).catch(e=>{$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)})});
 $('fs').addEventListener('click',()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?.())?.catch?.(()=>{})});
 tick();setInterval(tick,1000);
 (async()=>{
+  {const u=new URLSearchParams(location.search).get('u');if(u)store.set('loginHint',u)}
   if(!window.msal||!CFG.clientId||CFG.clientId.startsWith('PASTE')){$('lErr').textContent='الإعداد مش مكتمل بعد (Client ID).';show('login',true);return}
   pca=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+CFG.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
   await pca.initialize();
