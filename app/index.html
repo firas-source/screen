@@ -468,7 +468,12 @@ function refreshAll(){loadCal();loadMail()}
 $('set').addEventListener('click',()=>{$('tok').value='';show('setup',true);$('tok').focus()});
 $('tSkip').addEventListener('click',()=>show('setup',false));
 $('tSave').addEventListener('click',()=>{const v=$('tok').value.trim();if(v){store.set('mondayToken',v);show('setup',false);identify()}});
-$('lBtn').addEventListener('click',()=>{pca.loginRedirect({scopes:SCOPES,loginHint:new URLSearchParams(location.search).get('u')||store.get('loginHint')||undefined}).catch(e=>{$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)})});
+function clearStuck(){for(const st of [sessionStorage,localStorage]){try{for(const k of Object.keys(st))if(k.includes('interaction.status')||k.includes('request.params')||k.includes('request.origin'))st.removeItem(k)}catch{}}}
+function doLogin(retry){const hint=new URLSearchParams(location.search).get('u')||store.get('loginHint')||undefined;
+  pca.loginRedirect({scopes:SCOPES,loginHint:hint}).catch(e=>{
+    if(e.errorCode==='interaction_in_progress'&&!retry){clearStuck();doLogin(true);return}
+    $('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)})}
+$('lBtn').addEventListener('click',()=>doLogin(false));
 $('fs').addEventListener('click',()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?.())?.catch?.(()=>{})});
 tick();setInterval(tick,1000);
 (async()=>{
@@ -478,7 +483,7 @@ tick();setInterval(tick,1000);
   await pca.initialize();
   try{const r=await pca.handleRedirectPromise();if(r?.account)account=r.account}catch(e){$('lErr').textContent='ما زبط تسجيل الدخول: '+(e.errorCode||e.message)}
   account=account||pca.getAllAccounts()[0]||null;
-  if(!account){show('login',true);return}
+  if(!account){clearStuck();show('login',true);return}
   pca.setActiveAccount(account);
   refreshAll();setInterval(refreshAll,3*60e3);
   await identify();setInterval(loadTasks,10*60e3);
